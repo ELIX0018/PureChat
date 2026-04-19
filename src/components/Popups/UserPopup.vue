@@ -159,6 +159,8 @@ const handleSwitchChange = (val: boolean) => {
       .catch(() => {
         formData.value.enableOptimizePrompt = false
       })
+  } else {
+    formData.value.enableOptimizePrompt = false
   }
 }
 

@@ -42,36 +42,48 @@ export abstract class OpenAIBaseClient {
   }
 
   getUserInfoPrompt(): string | null {
-    const userStore = useUserStore()
-    const { enableOptimizePrompt, occupation, workField, age, skills, userName } = userStore.userLocalStore
+    try {
+      const userStore = useUserStore()
+      const { enableOptimizePrompt, occupation, workField, age, skills, userName } = userStore.userLocalStore
 
-    if (!enableOptimizePrompt) {
+      console.log("[用户信息] enableOptimizePrompt:", enableOptimizePrompt)
+      console.log("[用户信息] userLocalStore:", userStore.userLocalStore)
+
+      if (!enableOptimizePrompt) {
+        console.log("[用户信息] 开关未开启，跳过添加用户信息")
+        return null
+      }
+
+      const infoParts: string[] = []
+
+      if (userName) {
+        infoParts.push(`用户姓名: ${userName}`)
+      }
+      if (occupation) {
+        infoParts.push(`职业: ${occupation}`)
+      }
+      if (workField) {
+        infoParts.push(`工作领域: ${workField}`)
+      }
+      if (age) {
+        infoParts.push(`年龄: ${age}`)
+      }
+      if (skills) {
+        infoParts.push(`技能: ${skills}`)
+      }
+
+      if (infoParts.length === 0) {
+        console.log("[用户信息] 没有填写任何用户信息，跳过添加")
+        return null
+      }
+
+      const userInfo = `\n\n【用户个人信息】\n${infoParts.join("\n")}\n请根据以上用户信息，提供更加个性化和有针对性的回答。`
+      console.log("[用户信息] 构建的用户信息提示词:", userInfo)
+      return userInfo
+    } catch (error) {
+      console.error("[用户信息] 获取用户信息失败:", error)
       return null
     }
-
-    const infoParts: string[] = []
-
-    if (userName) {
-      infoParts.push(`用户姓名: ${userName}`)
-    }
-    if (occupation) {
-      infoParts.push(`职业: ${occupation}`)
-    }
-    if (workField) {
-      infoParts.push(`工作领域: ${workField}`)
-    }
-    if (age) {
-      infoParts.push(`年龄: ${age}`)
-    }
-    if (skills) {
-      infoParts.push(`技能: ${skills}`)
-    }
-
-    if (infoParts.length === 0) {
-      return null
-    }
-
-    return `\n\n【用户个人信息】\n${infoParts.join("\n")}\n请根据以上用户信息，提供更加个性化和有针对性的回答。`
   }
 
   processPromptMessages(messages: FewShots, modelConfig: LLMParams) {
@@ -80,7 +92,11 @@ export abstract class OpenAIBaseClient {
     const historyCount = Math.max(Number(modelConfig.historyMessageCount) || 0, 0)
     const recentMessages = messages.slice(-historyCount)
 
+    console.log("[提示词处理] 原始系统提示词数量:", validPrompts.length)
+    console.log("[提示词处理] 历史消息数量:", recentMessages.length)
+
     const userInfoPrompt = this.getUserInfoPrompt()
+    console.log("[提示词处理] 用户信息提示词:", userInfoPrompt)
 
     if (validPrompts.length > 0) {
       if (userInfoPrompt) {
@@ -88,6 +104,7 @@ export abstract class OpenAIBaseClient {
         const lastPrompt = { ...validPrompts[lastPromptIndex] }
         lastPrompt.content = lastPrompt.content + userInfoPrompt
         combinedMessages = [...validPrompts.slice(0, lastPromptIndex), lastPrompt, ...recentMessages]
+        console.log("[提示词处理] 已将用户信息追加到系统提示词末尾")
       } else {
         combinedMessages = [...validPrompts, ...recentMessages]
       }
@@ -98,9 +115,15 @@ export abstract class OpenAIBaseClient {
           content: `你是一个有用的AI助手。${userInfoPrompt}`,
         }
         combinedMessages = [systemPrompt, ...recentMessages]
+        console.log("[提示词处理] 已创建新的系统提示词包含用户信息")
       } else {
         combinedMessages = recentMessages
       }
+    }
+
+    console.log("[提示词处理] 最终消息列表长度:", combinedMessages.length)
+    if (combinedMessages.length > 0) {
+      console.log("[提示词处理] 第一条消息:", JSON.stringify(combinedMessages[0]))
     }
 
     return combinedMessages
