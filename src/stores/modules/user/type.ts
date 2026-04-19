@@ -10,6 +10,11 @@ export interface UserLocalStore {
   avatar: string
   userName: string
   localAvatar: string
+  occupation: string
+  workField: string
+  age: string
+  skills: string
+  enableOptimizePrompt: boolean
 }
 
 // 登录响应结果
