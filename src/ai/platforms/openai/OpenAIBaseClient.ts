@@ -5,7 +5,7 @@ import { REQUEST_TIMEOUT_MS, OpenaiPath } from "@pure/const"
 import { Provider, LLMConfig, LLMParams, ModelProvider } from "model-bank"
 import { isClaudeReasoningModel, getLowerBaseModelName, isNotSupportTemperatureAndTopP } from "@pure/utils"
 import { useAccessStore } from "@/ai/utils"
-import { useRobotStore } from "@/stores"
+import { useRobotStore, useUserStore } from "@/stores"
 import { addAbortController, removeAbortController, hostPreview, transformContent } from "@pure/utils"
 import { initializeWithClientStore } from "@/service/chatService/clientModelRuntime"
 import { ChatErrorType } from "@pure/types"
@@ -41,16 +41,66 @@ export abstract class OpenAIBaseClient {
     }
   }
 
+  getUserInfoPrompt(): string | null {
+    const userStore = useUserStore()
+    const { enableOptimizePrompt, occupation, workField, age, skills, userName } = userStore.userLocalStore
+
+    if (!enableOptimizePrompt) {
+      return null
+    }
+
+    const infoParts: string[] = []
+
+    if (userName) {
+      infoParts.push(`用户姓名: ${userName}`)
+    }
+    if (occupation) {
+      infoParts.push(`职业: ${occupation}`)
+    }
+    if (workField) {
+      infoParts.push(`工作领域: ${workField}`)
+    }
+    if (age) {
+      infoParts.push(`年龄: ${age}`)
+    }
+    if (skills) {
+      infoParts.push(`技能: ${skills}`)
+    }
+
+    if (infoParts.length === 0) {
+      return null
+    }
+
+    return `\n\n【用户个人信息】\n${infoParts.join("\n")}\n请根据以上用户信息，提供更加个性化和有针对性的回答。`
+  }
+
   processPromptMessages(messages: FewShots, modelConfig: LLMParams) {
     let combinedMessages: FewShots = []
     const validPrompts = this.getPromptStore()
     const historyCount = Math.max(Number(modelConfig.historyMessageCount) || 0, 0)
     const recentMessages = messages.slice(-historyCount)
 
+    const userInfoPrompt = this.getUserInfoPrompt()
+
     if (validPrompts.length > 0) {
-      combinedMessages = [...validPrompts, ...recentMessages] // prompt
+      if (userInfoPrompt) {
+        const lastPromptIndex = validPrompts.length - 1
+        const lastPrompt = { ...validPrompts[lastPromptIndex] }
+        lastPrompt.content = lastPrompt.content + userInfoPrompt
+        combinedMessages = [...validPrompts.slice(0, lastPromptIndex), lastPrompt, ...recentMessages]
+      } else {
+        combinedMessages = [...validPrompts, ...recentMessages]
+      }
     } else {
-      combinedMessages = recentMessages // 上下文
+      if (userInfoPrompt) {
+        const systemPrompt = {
+          role: "system" as const,
+          content: `你是一个有用的AI助手。${userInfoPrompt}`,
+        }
+        combinedMessages = [systemPrompt, ...recentMessages]
+      } else {
+        combinedMessages = recentMessages
+      }
     }
 
     return combinedMessages
