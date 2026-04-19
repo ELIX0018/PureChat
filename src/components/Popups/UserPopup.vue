@@ -25,46 +25,47 @@
         />
       </div>
 
-      <div class="form-section">
-        <div class="form-item">
-          <label class="form-label">用户名</label>
-          <ElInput v-model="formData.userName" placeholder="请输入用户名" @change="handleFormChange" />
-        </div>
+      <ElForm ref="formRef" :model="formData" :rules="formRules" class="form-wrapper">
+        <div class="form-section">
+          <ElFormItem prop="userName">
+            <label class="form-label">用户名</label>
+            <ElInput v-model="formData.userName" placeholder="请输入用户名" />
+          </ElFormItem>
 
-        <div class="form-item">
-          <label class="form-label">职业</label>
-          <ElInput v-model="formData.occupation" placeholder="请输入您的职业" @change="handleFormChange" />
-        </div>
+          <ElFormItem prop="occupation">
+            <label class="form-label">职业</label>
+            <ElInput v-model="formData.occupation" placeholder="请输入您的职业" />
+          </ElFormItem>
 
-        <div class="form-item">
-          <label class="form-label">工作领域</label>
-          <ElInput v-model="formData.workField" placeholder="请输入您的工作领域" @change="handleFormChange" />
-        </div>
+          <ElFormItem prop="workField">
+            <label class="form-label">工作领域</label>
+            <ElInput v-model="formData.workField" placeholder="请输入您的工作领域" />
+          </ElFormItem>
 
-        <div class="form-item">
-          <label class="form-label">年龄</label>
-          <ElInput v-model="formData.age" type="number" placeholder="请输入您的年龄" @change="handleFormChange" />
-        </div>
+          <ElFormItem prop="age">
+            <label class="form-label">年龄</label>
+            <ElInput v-model="formData.age" type="number" placeholder="请输入您的年龄（0-99）" />
+          </ElFormItem>
 
-        <div class="form-item">
-          <label class="form-label">技能</label>
-          <ElInput
-            v-model="formData.skills"
-            type="textarea"
-            :rows="2"
-            placeholder="请输入您的技能，用逗号分隔"
-            @change="handleFormChange"
-          />
-        </div>
+          <ElFormItem prop="skills">
+            <label class="form-label">技能</label>
+            <ElInput
+              v-model="formData.skills"
+              type="textarea"
+              :rows="2"
+              placeholder="请输入您的技能，用逗号分隔"
+            />
+          </ElFormItem>
 
-        <div class="form-item switch-item">
-          <label class="form-label">信息用于优化提示词</label>
-          <div class="switch-wrapper">
-            <ElSwitch v-model="formData.enableOptimizePrompt" @change="handleSwitchChange" />
-            <span class="switch-hint">开启后将个人信息补充到AI提示词中</span>
+          <div class="form-item switch-item">
+            <label class="form-label">信息用于优化提示词</label>
+            <div class="switch-wrapper">
+              <ElSwitch v-model="formData.enableOptimizePrompt" @change="handleSwitchChange" />
+              <span class="switch-hint">开启后将个人信息补充到AI提示词中</span>
+            </div>
           </div>
         </div>
-      </div>
+      </ElForm>
 
       <div class="footer-section">
         <ElButton @click="handleClose">取消</ElButton>
@@ -75,6 +76,7 @@
 </template>
 
 <script setup lang="ts">
+import type { FormInstance, FormRules } from "element-plus"
 import EmojiMart from "@/components/EmojiMart/index.vue"
 import { useState } from "@/hooks/useState"
 import { useUserStore } from "@/stores/modules/user"
@@ -90,6 +92,7 @@ interface FormData {
   enableOptimizePrompt: boolean
 }
 
+const formRef = useTemplateRef<FormInstance>("formRef")
 const formData = ref<FormData>({
   userName: "",
   occupation: "",
@@ -103,6 +106,26 @@ const [open, setOpen] = useState(false)
 const [showEmojiPickerFlag, setShowEmojiPickerFlag] = useState(false)
 
 const userStore = useUserStore()
+
+const formRules: FormRules = {
+  age: [
+    {
+      validator: (rule, value, callback) => {
+        if (value === "" || value === null || value === undefined) {
+          callback()
+        } else {
+          const ageNum = Number(value)
+          if (isNaN(ageNum) || ageNum < 0 || ageNum > 99) {
+            callback(new Error("年龄必须是0-99之间的数字"))
+          } else {
+            callback()
+          }
+        }
+      },
+      trigger: "blur",
+    },
+  ],
+}
 
 const menu = [
   {
@@ -144,8 +167,6 @@ const handleClose = () => {
   setOpen(false)
 }
 
-const handleFormChange = () => {}
-
 const handleSwitchChange = (val: boolean) => {
   if (val) {
     ElMessageBox.confirm("此功能会将您的个人信息输入到大模型中，请注意保护隐私", "隐私提示", {
@@ -164,7 +185,15 @@ const handleSwitchChange = (val: boolean) => {
   }
 }
 
-const handleSubmit = () => {
+const handleSubmit = async () => {
+  if (formRef.value) {
+    try {
+      await formRef.value.validate()
+    } catch (error) {
+      return
+    }
+  }
+
   userStore.setUserLocalStore({
     userName: formData.value.userName.trim(),
     occupation: formData.value.occupation.trim(),
@@ -209,12 +238,37 @@ defineExpose({ show })
   display: flex;
   flex-direction: column;
   gap: 20px;
+  max-height: 80vh;
+}
+
+.form-wrapper {
+  flex: 1;
+  overflow-y: auto;
+  padding-right: 4px;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: var(--el-scrollbar-bg-color, #c1c1c1);
+    border-radius: 3px;
+
+    &:hover {
+      background-color: var(--el-scrollbar-hover-bg-color, #a8a8a8);
+    }
+  }
+
+  &::-webkit-scrollbar-track {
+    background-color: transparent;
+  }
 }
 
 .avatar-section {
   display: flex;
   justify-content: center;
   position: relative;
+  flex-shrink: 0;
 }
 
 .avatar {
@@ -257,6 +311,8 @@ defineExpose({ show })
   font-size: 14px;
   font-weight: 500;
   color: var(--color-text-default);
+  margin-bottom: 6px;
+  display: block;
 }
 
 .switch-item {
@@ -266,6 +322,7 @@ defineExpose({ show })
   padding: 10px 0;
   border-top: 1px solid var(--color-border-light);
   border-bottom: 1px solid var(--color-border-light);
+  margin-top: 8px;
 }
 
 .switch-wrapper {
@@ -284,5 +341,14 @@ defineExpose({ show })
   justify-content: flex-end;
   gap: 10px;
   padding-top: 10px;
+  flex-shrink: 0;
+}
+
+:deep(.el-form-item) {
+  margin-bottom: 0;
+}
+
+:deep(.el-form-item__error) {
+  padding-top: 4px;
 }
 </style>
