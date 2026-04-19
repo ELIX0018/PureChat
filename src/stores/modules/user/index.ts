@@ -32,6 +32,11 @@ export const useUserStore = defineStore(SetupStoreId.User, {
       avatar: "admin",
       userName: "",
       localAvatar,
+      occupation: "",
+      workField: "",
+      age: "",
+      skills: "",
+      enableOptimizePrompt: false,
     },
   }),
   getters: {
